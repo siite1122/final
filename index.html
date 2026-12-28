@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIITE Campus</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap">
+<style>
+  :root { --navy:#12355b; --gold:#f2b134; --ink:#172033; --paper:#eef2f7; --line:#c3cede; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: "Bricolage Grotesque", system-ui, sans-serif; color: var(--ink); background: var(--paper); line-height: 1.5; }
+  header { background: var(--navy); color: #fff; padding: 36px 24px 88px; border-bottom: 8px solid var(--gold); }
+  header div { max-width: 392px; margin: auto; }
+  h1 { font-size: 3.5rem; font-weight: 800; line-height: 1; }
+  header p { margin-top: 8px; max-width: 24ch; }
+  #login, main { max-width: 440px; margin: -52px auto 32px; padding: 0 24px; }
+  form, .panel { background: #fff; border-radius: 18px; padding: 24px; box-shadow: 0 12px 32px #12355b2e; }
+  label { display: block; margin-bottom: 14px; font-weight: 500; }
+  input { display: block; width: 100%; margin-top: 4px; padding: 13px 14px; font: inherit; border: 2px solid var(--line); border-radius: 10px; }
+  button { width: 100%; padding: 15px; font: inherit; font-weight: 800; background: var(--gold); color: var(--ink); border: 0; border-radius: 10px; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  :focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+  #msg, #note { color: #a11d1d; margin-top: 12px; text-align: center; }
+  #msg:empty, #note:empty { display: none; }
+  #out { background: none; margin-top: 12px; color: var(--navy); text-decoration: underline; }
+
+  #card { margin-top: 20px; background: #fff; border-radius: 18px; overflow: hidden; text-align: center; box-shadow: 0 12px 32px #12355b2e; }
+  .top { background: var(--navy); color: #fff; padding: 12px 16px 72px; font-weight: 800; }
+  .top::before { content: ""; display: block; width: 56px; height: 10px; margin: 0 auto 10px; border-radius: 9px; background: var(--paper); }
+  .frame { width: 140px; height: 170px; margin: -56px auto 14px; border: 5px solid #fff; border-radius: 14px; background: var(--line); overflow: hidden; display: grid; place-items: center; font-size: 3rem; font-weight: 800; color: var(--navy); }
+  .frame img { width: 100%; height: 100%; object-fit: cover; }
+  h2 { font-size: 1.7rem; line-height: 1.15; padding: 0 16px; overflow-wrap: anywhere; }
+  #course { padding: 4px 16px 0; }
+  #sid { margin-top: 18px; padding: 14px; background: var(--gold); font-weight: 800; font-size: 1.2rem; }
+  #appLink { display: block; padding: 14px; color: var(--navy); font-weight: 800; }
+  .box { margin: 16px 0 0; padding: 18px 20px; background: #fff; border-radius: 14px; }
+  .box p { white-space: pre-line; overflow-wrap: anywhere; }
+  .yes { color: #176b35; font-weight: 800; }
+  .no { color: #a11d1d; font-weight: 800; }
+  #room { display: block; margin-top: 8px; padding: 14px; text-align: center; background: var(--gold); color: var(--ink); border-radius: 10px; font-weight: 800; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><div>
+  <h1>SIITE</h1>
+  <p>Synergy Institute of Information Technology and English</p>
+</div></header>
+
+<section id="login">
+  <form id="form">
+    <label>Username <input id="user" autocapitalize="none" autocomplete="username" required></label>
+    <label>Password <input id="pass" type="password" autocomplete="current-password" required></label>
+    <button id="go">Log in</button>
+    <p id="msg" role="alert"></p>
+  </form>
+</section>
+
+<main id="home" hidden>
+  <p id="note" role="status"></p>
+  <article id="card" hidden>
+    <div class="top">SIITE Student ID</div>
+    <div class="frame"><img id="photo" alt="Student photo" hidden><span id="initial"></span></div>
+    <h2 id="name"></h2>
+    <p id="course"></p>
+    <p id="sid"></p>
+    <a id="appLink" target="_blank" rel="noopener" hidden>View my application</a>
+  </article>
+  <div id="details" hidden>
+    <section class="box"><h3>About student</h3><p id="about"></p></section>
+    <section class="box"><h3>Payment</h3><p id="paid"></p></section>
+    <section class="box"><h3>Exam result</h3><p id="result"></p></section>
+    <section class="box"><h3>Google Classroom</h3><a id="room" target="_blank" rel="noopener" hidden>Open Google Classroom</a><p id="roomNote"></p></section>
+  </div>
+  <button id="out">Log out</button>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyCYykpNRFRNSNvHCs7VX2kJDP8rLzLrKeg",
+  authDomain: "my-first-app-7c6f2.firebaseapp.com",
+  projectId: "my-first-app-7c6f2",
+  appId: "1:124344430569:web:aa17271c4ed1d8b9872578"
+});
+const auth = getAuth(app), db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const DOMAIN = "@siite.app";
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  $("msg").textContent = "";
+  $("go").disabled = true;
+  try {
+    await signInWithEmailAndPassword(auth,
+      $("user").value.trim().toLowerCase() + DOMAIN, $("pass").value);
+  } catch (err) {
+    $("msg").textContent = "Could not log in. Check username and password.";
+  }
+  $("go").disabled = false;
+};
+
+$("photo").onerror = () => { $("photo").hidden = true; $("initial").hidden = false; };
+
+async function load(user) {
+  $("note").textContent = "Loading...";
+  try {
+    const username = user.email.replace(DOMAIN, "");
+    const snap = await getDoc(doc(db, "students", username));
+    if (auth.currentUser?.uid !== user.uid) return;
+    if (!snap.exists()) return $("note").textContent = "Your details have not been added yet. Ask the office.";
+    const s = snap.data();
+    const name = s.name || username;
+    $("initial").textContent = name[0].toUpperCase();
+    $("initial").hidden = !!s.photo;
+    $("photo").hidden = !s.photo;
+    if (s.photo) $("photo").src = s.photo;
+    $("name").textContent = name;
+    $("sid").textContent = "ID: " + (s.studentId || "not set");
+    $("course").textContent = s.course || "";
+    const app = /^https?:\/\//i.test(s.application || "") ? s.application : "";
+    $("appLink").href = app;
+    $("appLink").hidden = !app;
+    $("about").textContent = s.about || "Not added yet.";
+    $("paid").textContent = s.paid ? "Paid" : "Not paid";
+    $("paid").className = s.paid ? "yes" : "no";
+    $("result").textContent = s.result || "No result added yet.";
+    const room = s.paid && /^https:\/\//i.test(s.classroom || "") ? s.classroom : "";
+    $("room").href = room;
+    $("room").hidden = !room;
+    $("roomNote").textContent = room ? "" : s.paid ? "Your link has not been added yet." : "The link appears after you pay.";
+    $("card").hidden = $("details").hidden = false;
+    $("note").textContent = "";
+  } catch (err) {
+    $("note").textContent = "Could not load your details: " + err.code;
+  }
+}
+
+onAuthStateChanged(auth, user => {
+  $("login").hidden = !!user;
+  $("home").hidden = !user;
+  $("card").hidden = $("details").hidden = true;
+  $("photo").removeAttribute("src");
+  $("note").textContent = "";
+  $("form").reset();
+  if (user) load(user);
+});
+
+$("out").onclick = () => signOut(auth);
+</script>
+</body>
+</html>
